@@ -1523,36 +1523,58 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     done: { icon: '🎸', hint: 'Ja no cal practicar-ho aquí.' },
   };
   /**
-   * «Què creus que necessites ara?» with three doors: repeat, change something
-   * (tempo, help, a piece, a step back: opens on demand) and move on. Fewer
-   * decisions in front, the same options behind.
+   * «I ara?»: four big tiles, always in the same place (slower, try again,
+   * help, a step back) and, under them, small buttons (next, faster, less
+   * help, «ho porto al grup»). Symbols first: many students don't read.
+   * A tile that can't be used stays there, faded, so the screen never moves.
    */
   function choiceGrid(list, onPick) {
-    const MAIN = ['repeat', 'next', 'done'];
-    const main = list.filter((o) => MAIN.includes(o.id));
-    const more = list.filter((o) => !MAIN.includes(o.id));
-    const box = el('div', { className: 'play-choices' });
-    const sub = el('div', { className: 'play-choices sub', hidden: true });
-    const tiles = [];
-    for (const o of main) {
-      if (o.id === 'next' || o.id === 'done') continue;
-      tiles.push(choiceTile(o, onPick));
-    }
-    if (more.length) {
-      const change = el('button', { type: 'button', className: 'play-choice change' }, [
-        icona('eina', 'choice-icon'),
-        el('span', { className: 'choice-text' }, [el('b', { textContent: 'Canviar alguna cosa' }), el('small', { textContent: [...new Set(more.map((o) => (CHOICE_SHORT[o.id] ?? o.id)))].join(' · ') })]),
-      ]);
-      change.addEventListener('click', () => {
-        sub.hidden = !sub.hidden;
-        change.classList.toggle('open', !sub.hidden);
-      });
-      tiles.push(change);
-    }
-    for (const o of main) if (o.id === 'next' || o.id === 'done') tiles.push(choiceTile(o, onPick));
-    setChildren(box, ...tiles);
-    setChildren(sub, ...more.map((o) => choiceTile(o, onPick)));
-    return el('div', { className: 'play-choice-groups' }, [box, sub]);
+    const has = (id) => list.find((o) => o.id === id);
+    const num = (o) => o?.label.match(/\((\d+)\)/)?.[1];
+    const after = (o) => o?.label.split(': ').slice(1).join(': ');
+    const prevOpt = has('part') ?? has('back');
+    const bigs = [
+      ['🐢', 'Més lent', has('slower'), (o) => (num(o) ? `Tempo ${num(o)}` : ''), 'Ja vas lent'],
+      ['🔁', 'Torna-ho a intentar', has('repeat'), () => 'Un altre cop', ''],
+      ['💡', 'Ajuda', has('help-on'), (o) => (/escolt/i.test(o.label) ? 'L’escoltes primer' : 'Tecles enceses'), 'Ja la tens'],
+      ['⏮️', 'Pas anterior', prevOpt, (o) => (o.id === 'part' ? capFirst(o.label.replace(/^Practicar només /, '')) : after(o) ?? ''), 'És el primer'],
+    ];
+    const used = new Set();
+    const grid = el('div', { className: 'res-big' }, bigs.map(([icon, label, opt, sub, off]) => {
+      if (!opt) return el('div', { className: 'res-tile off', 'aria-hidden': 'true' }, [el('span', { className: 'ic', textContent: icon }), el('b', { textContent: label }), off ? el('small', { textContent: off }) : null]);
+      used.add(opt);
+      const b = el('button', { type: 'button', className: 'res-tile', title: opt.label }, [el('span', { className: 'ic', 'aria-hidden': 'true', textContent: icon }), el('b', { textContent: label }), el('small', { textContent: sub(opt) })]);
+      b.dataset.choice = opt.id;
+      b.addEventListener('click', () => onPick(opt));
+      return b;
+    }));
+    const SMALL = {
+      next: ['⏭️', () => 'Pas següent'],
+      faster: ['🐇', (o) => `Més ràpid${num(o) ? ` · ${num(o)}` : ''}`],
+      'help-off': ['💡', () => 'Menys ajuda'],
+      back: ['⏮️', () => 'Pas anterior'],
+      part: ['🎯', () => 'Només el tros que falla'],
+      done: ['🎸', () => 'Ho porto al grup'],
+    };
+    const order = ['next', 'faster', 'help-off', 'back', 'part', 'done'];
+    const small = list.filter((o) => !used.has(o) && SMALL[o.id]).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+    const row = el('div', { className: 'res-smalls' }, small.map((o) => {
+      const [icon, label] = SMALL[o.id];
+      const b = el('button', { type: 'button', className: `res-small${o.id === 'next' || o.id === 'done' ? ' main' : ''}`, title: o.label }, [el('span', { 'aria-hidden': 'true', textContent: icon }), ` ${label(o)}`]);
+      b.dataset.choice = o.id;
+      b.addEventListener('click', () => onPick(o));
+      return b;
+    }));
+    return el('div', { className: 'play-choice-groups' }, [grid, small.length ? row : null].filter(Boolean));
+  }
+  /** A gap line without its symbol and tags, for the logs and the teacher's table. */
+  const gapPlain = (t) => String(t).replace(/<small>/g, ' (').replace(/<\/small>/g, ')').replace(/<[^>]+>/g, '').replace(/^(\p{Extended_Pictographic}\uFE0F?|[↕↔⏩⏪➕➖])\s*/u, '');
+  /** «Què t'ha faltat» as short lines: a symbol (when the text starts with one) and a few words. */
+  function shortList(items) {
+    return el('ul', { className: 'res-short' }, items.map((t) => {
+      const m = String(t).match(/^(\p{Extended_Pictographic}️?|[↕↔⏩⏪➕➖])\s*(.*)$/u);
+      return el('li', {}, [el('span', { className: 'ic', 'aria-hidden': 'true', textContent: m ? m[1] : '•' }), el('span', { innerHTML: m ? m[2] : t })]);
+    }));
   }
   const CHOICE_SHORT = { slower: 'tempo', faster: 'tempo', 'help-on': 'ajuda', 'help-off': 'ajuda', part: 'un tros', back: 'un pas enrere' };
   /** A choice as a tile (icon, label, short line). */
@@ -1574,7 +1596,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
    * (st.choices), so «Com tries el teu camí» reads both alike, and it is
    * checked the next time the step is played.
    */
-  function routeResult({ stars = null, ratio = null, retry = null, tips = [], text = '', lines = [], gaps: plainGaps = [], notes = [], options = [] }) {
+  function routeResult({ stars = null, ratio = null, retry = null, tips = [], text = '', lines = [], gaps: plainGaps = [], gapsShown = plainGaps, notes = [], options = [] }) {
     const entry = routeEntry;
     const st = me();
     if (!entry || !st) return showMap();
@@ -1635,7 +1657,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
       showMap();
     };
     const measure = ratio !== null && !text ? `${Math.round(ratio * 100)} % de compassos nets.` : '';
-    const seen = [...plainGaps, ...(plainGaps.length ? [] : tips), ...notes].filter(Boolean).slice(0, 3);
+    const seen = [...gapsShown, ...notes].filter(Boolean).slice(0, 3);
     const big = judged
       ? [el('div', { className: 'play-result-level' }, [levelBadge(stars ?? (ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 0)), el('span', { innerHTML: [measure, mission?.type !== 'lesson' ? text : ''].filter(Boolean).join(' ') })])]
       : [el('div', { className: 'play-result-level' }, [el('span', { className: 'level-badge l1', textContent: 'Fet' }), text ? el('span', { innerHTML: text }) : null])];
@@ -1645,12 +1667,12 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
       big,
       list: lines,
       extra: el('div', { className: 'play-result-block choose route-choose' }, [
-        el('h3', { textContent: 'Què creus que necessites ara?' }),
+        el('h3', { textContent: 'I ara?' }),
         choiceGrid(list, act),
       ]),
       side: seen.length ? [el('div', { className: 'play-result-block gaps' }, [
         el('h3', { textContent: n === 2 ? 'Per polir' : 'Què t\'ha faltat' }),
-        el('ul', { className: 'play-tips' }, seen.map((t) => el('li', { innerHTML: t }))),
+        shortList(seen),
       ])] : null,
       buttons: [button('Full de ruta', () => { screen = 'ruta'; showMap(); }, 'ghost')],
       tone: !judged || n === 2 ? 'good' : n === 1 ? 'near' : 'progress',
@@ -3022,7 +3044,8 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     const wasFinished = !adaptive && pathFinished();
     if (st && !adaptive && !mission.study) st.stars[mission.id] = Math.max(got, st.stars[mission.id] ?? 0);
     const level = stepLevel(got);
-    const plainGaps = gaps.filter(Boolean).slice(0, 3);
+    const gapsShown = gaps.filter(Boolean).slice(0, 3);
+    const plainGaps = gapsShown.map(gapPlain);
     const entry = logTry({ s: got, r: ratio, tempo, ...(plainGaps.length && level < 2 ? { g: plainGaps } : {}), ...(adaptive ? { a: adaptive.step.skill ?? `stage:${adaptive.step.stage}`, k: adaptive.kit.key } : {}) });
     const learnt = adaptive ? adaptiveResult(got, ratio, detail) : null;
     const band = got >= 1 ? raiseBandLevel(bandLevelOf(mission)) : null;
@@ -3033,7 +3056,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     saveStore();
     updateStars();
     renderHud(path.worlds.indexOf(mission.world));
-    if (mission.route) return routeResult({ stars: got, ratio, retry, tips, text: [data, text].filter(Boolean).join(' '), gaps: plainGaps, notes: notes.filter(Boolean), options });
+    if (mission.route) return routeResult({ stars: got, ratio, retry, tips, text: [data, text].filter(Boolean).join(' '), gaps: plainGaps, gapsShown, notes: notes.filter(Boolean), options });
     const next = adaptive ? null : path.missions[mission.index + 1];
     const worldDone = next && next.world !== mission.world;
     const goNext = adaptive ? () => openAdaptive(adaptive.kit) : () => openMission(mission.index + 1);
@@ -3120,7 +3143,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
         else openMission(opt.target);
       };
       chooser = el('div', { className: 'play-result-block choose' }, [
-        el('h3', { textContent: 'Què creus que necessites ara?' }),
+        el('h3', { textContent: 'I ara?' }),
         choiceGrid(list, choose),
       ]);
       if (finishedNow) advice = `<b>${PATH_END_TEXT}</b>`;
@@ -3162,12 +3185,14 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     }
 
     // With the choices, the tips stay as information next to what was missing.
-    const showGaps = plainGaps.length > 0 || (choosing && todo.length > 0);
+    // With the choices, only the short gaps (and what was learnt): the long tips stay out.
+    const extraNotes = choosing ? todo.filter((t) => !tips.includes(t)) : [];
+    const showGaps = plainGaps.length > 0 || extraNotes.length > 0;
     const side = [
       showGaps ? el('div', { className: 'play-result-block gaps' }, [
         el('h3', { textContent: level === 2 ? 'Per polir' : 'Què t\'ha faltat' }),
-        plainGaps.length ? el('ul', {}, plainGaps.map((t) => el('li', { textContent: t }))) : null,
-        choosing && todo.length ? el('ul', { className: 'play-tips' }, todo.map((t) => el('li', { innerHTML: t }))) : null,
+        gapsShown.length ? shortList(gapsShown) : null,
+        extraNotes.length ? el('ul', { className: 'play-tips' }, extraNotes.map((t) => el('li', { innerHTML: t }))) : null,
       ]) : null,
       !choosing && (todo.length || advice) ? el('div', { className: 'play-result-block todo' }, [
         el('h3', { textContent: 'Què pots fer' }),
@@ -4050,7 +4075,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
       const got = total ? starsFor(clean / total, 'band') : 0;
       const { gaps } = barGaps(allResults, { early: 0, late: 0, ...allStats });
       if (st && !st.teacher && sets) {
-        st.log.push({ m: 'jam', p: song.key, t: Date.now(), s: got, r: total ? clean / total : 0, ...(gaps.length && got < 3 ? { g: gaps } : {}) });
+        st.log.push({ m: 'jam', p: song.key, t: Date.now(), s: got, r: total ? clean / total : 0, ...(gaps.length && got < 3 ? { g: gaps.map(gapPlain) } : {}) });
         saveStore();
       }
       const level = stepLevel(got);
@@ -5911,23 +5936,23 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     if (change && (!chord || change[1].bad >= chord[1].bad * 0.6)) {
       const [a, b] = change[0].split('>');
       focus.change = [a, b];
-      gaps.push(`El canvi ${chordName(a)} → ${chordName(b)} (${change[1].bad} de ${change[1].all} vegades).`);
+      gaps.push(`🔀 <b>Canvi ${chordName(a)} → ${chordName(b)}</b><small>${change[1].bad} de ${change[1].all} vegades</small>`);
     } else if (chord && new Set(results.map((r) => r.chord)).size > 1) {
       focus.chord = chord[0];
-      gaps.push(`Els compassos de ${chordName(chord[0])} (${chord[1].bad} de ${chord[1].all}).`);
+      gaps.push(`👀 <b>Fixa’t en ${chordName(chord[0])}</b><small>${chord[1].bad} de ${chord[1].all} compassos</small>`);
     }
-    if (stats.early >= 3 && stats.early > stats.late * 2) gaps.push('Vas una mica avançat respecte de la pilota.');
-    else if (stats.late >= 3 && stats.late > stats.early * 2) gaps.push('Vas una mica endarrerit respecte de la pilota.');
+    if (stats.early >= 3 && stats.early > stats.late * 2) gaps.push('⏩ <b>Vas avançat</b><small>Espera la pilota</small>');
+    else if (stats.late >= 3 && stats.late > stats.early * 2) gaps.push('⏪ <b>Vas endarrerit</b><small>Prepara la mà abans</small>');
     const slips = [
-      ['missed', (n) => `${n} ${n === 1 ? 'rodona' : 'rodones'} sense tocar.`],
-      ['wrong', (n) => `${n} ${n === 1 ? 'nota que no era' : 'notes que no eren'} de l'acord.`],
-      ['incomplete', (n) => `${n} ${n === 1 ? 'acord incomplet' : 'acords incomplets'}.`],
-      ['spread', (n) => `${n} ${n === 1 ? 'acord' : 'acords'} amb les tecles separades.`],
-      ['offbeat', (n) => `${n} ${n === 1 ? 'nota' : 'notes'} on no tocava.`],
-      ['extra', (n) => `${n} ${n === 1 ? 'nota' : 'notes'} de més.`],
-      ['short', (n) => `${n} ${n === 1 ? 'nota llarga' : 'notes llargues'} que no has aguantat fins al final.`],
-      ['rest', (n) => `${n} ${n === 1 ? 'nota que sonava' : 'notes que sonaven'} en un silenci.`],
-      ['contour', (n) => `${n} ${n === 1 ? 'nota' : 'notes'} que no anava${n === 1 ? '' : 'n'} cap on marca la línia.`],
+      ['missed', (n) => `➖ <b>Et deixes notes</b><small>${n} sense tocar</small>`],
+      ['wrong', (n) => `❌ <b>Notes fora de l’acord</b><small>${n} ${n === 1 ? 'vegada' : 'vegades'}</small>`],
+      ['incomplete', (n) => `🤏 <b>Acords incomplets</b><small>Les tres tecles alhora</small>`],
+      ['spread', (n) => `↔️ <b>Tecles separades</b><small>Les tres tecles alhora</small>`],
+      ['offbeat', (n) => `🚫 <b>Toques on no toca</b><small>${n} ${n === 1 ? 'vegada' : 'vegades'}</small>`],
+      ['extra', (n) => `➕ <b>Notes de més</b><small>Només les rodones</small>`],
+      ['short', (n) => `⏳ <b>Aguanta les notes llargues</b><small>Fins al final de la barra</small>`],
+      ['rest', (n) => `🤫 <b>Silencis</b><small>Aixeca el dit</small>`],
+      ['contour', (n) => `↕️ <b>Cap on va la línia</b><small>Puja o baixa com la carta</small>`],
     ].filter(([k]) => stats[k] > 0).sort((a, b) => stats[b[0]] - stats[a[0]]);
     if (slips.length) gaps.push(slips[0][1](stats[slips[0][0]]));
     return { gaps: gaps.slice(0, 3), focus };
