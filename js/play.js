@@ -233,7 +233,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
   document.body.append(sheetBox);
 
   const backButton = el('button', { type: 'button', className: 'play-btn ghost small', textContent: '← Mapa' });
-  const fullButton = el('button', { type: 'button', className: 'play-btn ghost small', textContent: 'Pantalla completa', title: 'La carta i el teclat ocupen tota la pantalla (tecla F)' });
+  const fullButton = el('button', { type: 'button', className: 'play-btn ghost small', textContent: '⛶', title: 'Pantalla completa (tecla F)', ariaLabel: 'Pantalla completa' });
   const hud = el('div', { className: 'play-hud' });
   const missionStars = el('div', { className: 'play-stars' });
   const panel = el('div', { className: 'play-panel' });
@@ -281,7 +281,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     const on = el2 === root || el2 === missionScreen;
     missionScreen.classList.toggle('is-fullscreen', on);
     root.classList.toggle('is-fullscreen', on);
-    fullButton.textContent = on ? '✕ Surt' : 'Pantalla completa';
+    fullButton.textContent = on ? '✕' : '⛶';
   };
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
@@ -1604,7 +1604,16 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     const LV = ['no', 'gairebe', 'ok'];
     const judged = stars !== null || ratio !== null;
     // Steps the game cannot judge (improvising, composing, singing) count as done by doing them.
-    const level = judged ? proposeLevel({ stars, ratio }) : 'ok';
+    let level = judged ? proposeLevel({ stars, ratio }) : 'ok';
+    // «Ja ho tens!» només sense ajuda: amb les tecles enceses (o «Posar ajuda»), com a molt «A prop».
+    // Si amb ajuda ja surt, la propera vegada l'ajuda es treu sola.
+    let fadeNote = '';
+    const litKeys = Boolean(helpBoost.get(missionId)) || (mission?.help === 'shape' && aidStage(mission) === 0);
+    if (judged && litKeys && level !== 'no') {
+      if (level === 'ok') level = 'gairebe';
+      helpBoost.delete(missionId);
+      fadeNote = '➡️ La propera vegada, sense les tecles enceses.';
+    }
     const n = LV.indexOf(level);
     const store = routeStore();
     const before = store[entry.key];
@@ -1657,7 +1666,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
       showMap();
     };
     const measure = ratio !== null && !text ? `${Math.round(ratio * 100)} % de compassos nets.` : '';
-    const seen = [...gapsShown, ...notes].filter(Boolean).slice(0, 3);
+    const seen = [...(fadeNote ? [fadeNote] : []), ...gapsShown, ...notes].filter(Boolean).slice(0, 3);
     const big = judged
       ? [el('div', { className: 'play-result-level' }, [levelBadge(stars ?? (ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 0)), el('span', { innerHTML: [measure, mission?.type !== 'lesson' ? text : ''].filter(Boolean).join(' ') })])]
       : [el('div', { className: 'play-result-level' }, [el('span', { className: 'level-badge l1', textContent: 'Fet' }), text ? el('span', { innerHTML: text }) : null])];
@@ -2773,11 +2782,15 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     missionScreen.classList.toggle('no-keys', !on);
   };
   let hudRefresh = () => {};
-  const keysButton = () => button(piano.hidden ? 'Mostra el teclat' : 'Amaga el teclat', () => {
-    keysManual = piano.hidden;
-    showKeyboard(piano.hidden);
-    hudRefresh();
-  }, 'ghost small');
+  const keysButton = () => {
+    const b = button(piano.hidden ? '🎹 Mostra' : '🎹 Amaga', () => {
+      keysManual = piano.hidden;
+      showKeyboard(piano.hidden);
+      hudRefresh();
+    }, 'ghost small');
+    b.title = piano.hidden ? 'Mostra el teclat de la pantalla' : 'Amaga el teclat de la pantalla';
+    return b;
+  };
 
   /** On the route: the level, the step and the strip of the level's steps (the missions' own HUD stays out). */
   function renderRouteHud() {
@@ -2785,7 +2798,6 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     hud.replaceChildren(
       el('span', { className: 'ptile-num hud-level', textContent: String(e.level.n), title: e.level.titol }),
       el('div', { className: 'play-hud-text' }, [el('small', { textContent: `Nivell ${e.level.n} · ${e.level.titol}` }), el('strong', { textContent: e.title }), stepStrip(e)]),
-      el('div', { className: 'play-hud-progress' }, [el('small', { textContent: e.text })]),
       hudTools(keysButton()),
     );
   }
@@ -2915,7 +2927,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
   /** The «Què sé fer» button in the mission bar and its list, kept up to date. */
   function refreshLevelPill() {
     const st = me();
-    levelBox.hidden = !st || st.teacher || section === 'improvisa';
+    levelBox.hidden = true; // «Què sé fer» és al mapa: sobre el pas, només el que cal per tocar
     if (levelBox.hidden) return;
     const level = bandLevel();
     const info = BAND_LEVELS[level];
@@ -3334,18 +3346,16 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
     // 1. Look and listen
     const look = () => {
       view = { marks: fingerMarks(notes, SHAPE, true, symbol), message: `${chordLong(symbol)}: ${noteNames.join(' – ')}` };
-      const facts = countable
-        ? [
-            minor
-              ? `Per trobar-lo: comença al <b>${noteNames[0]}</b>, salta <b>3 tecles</b> i després <b>4 tecles</b> més (compta blanques i negres). La <b>m</b> vol dir <b>menor</b>: el primer salt és de 3.`
-              : `Per trobar-lo: comença al <b>${noteNames[0]}</b>, salta <b>4 tecles</b> i després <b>3 tecles</b> més (compta blanques i negres).`,
-            'Els números de les tecles són els dits de la mà dreta: <b>1</b> és el polze.',
-          ]
-        : ['Els números de les tecles són els dits de la mà dreta.'];
+      // una línia i els salts en gran; el teclat (tecles pintades i dits) ensenya la resta
+      const [j1, j2] = minor ? [3, 4] : [4, 3];
+      const jumps = countable
+        ? `<span class="jumps"><b>${noteNames[0]}</b> <i>➜ +${j1} ➜</i> <b>${noteNames[1]}</b> <i>➜ +${j2} ➜</i> <b>${noteNames[2]}</b></span>`
+        : `<span class="jumps"><b>${noteNames.join(' – ')}</b></span>`;
+      const facts = [];
       setPanel({
         kicker: `Acord nou · 1 de ${countable ? 3 : 2}`,
         title: `L'acord de ${chordLong(symbol)}`,
-        text: `${why} Té tres notes: <b>${noteNames.join(' – ')}</b>${keysText(notes)}.`,
+        text: `${jumps}<span class="jumps-sub">${countable ? `Compta totes les tecles, blanques i negres.${minor ? ' La <b>m</b> és menor: primer salt de 3.' : ''}` : ''} Els números són els dits (<b>1</b> = polze).</span>`,
         list: facts,
         buttons: [
           button('♪ Escolta\'l', () => playNotes(notes, { arpeggio: true }), 'ghost'),

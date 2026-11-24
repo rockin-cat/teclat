@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ROCKIN · Entrenador d'acompanyament</title>
   <link rel="icon" type="image/png" href="assets/brand/favicon.png">
-  <link rel="stylesheet" href="css/style.css?v=mob2">
-  <link rel="stylesheet" href="css/play.css?v=mob2">
+  <link rel="stylesheet" href="css/style.css?v=55">
+  <link rel="stylesheet" href="css/play.css?v=55">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/15.1.22/Tone.js"></script>
   <script>
     // Shows any error on the page, so problems in a browser can be reported.
@@ -43,13 +43,18 @@
     </div>
     <div class="topbar-status">
       <span id="sound-hint" class="notice" hidden>Fes clic a la pàgina per sentir el que toques</span>
+      <details class="topbar-menu">
+        <summary title="Com toques: MIDI, ordinador o ratolí">⚙ Com toco</summary>
+        <div class="topbar-menu-pop">
       <label class="toggle" title="Toca amb les lletres de l'ordinador (A = Do); les lletres surten a les tecles">
-        <input id="computer-keys" type="checkbox"> Tocar amb l'ordinador
-      </label>
-      <label class="toggle" title="Desactiva-ho si el teu teclat ja té altaveus">
-        <input id="keyboard-sound" type="checkbox" checked> Sentir les meves notes
-      </label>
-      <div id="midi-status" class="status">MIDI: connectant…</div>
+            <input id="computer-keys" type="checkbox"> Tocar amb l'ordinador
+          </label>
+          <label class="toggle" title="Desactiva-ho si el teu teclat ja té altaveus">
+            <input id="keyboard-sound" type="checkbox" checked> Sentir les meves notes
+          </label>
+          <div id="midi-status" class="status">MIDI: connectant…</div>
+        </div>
+      </details>
     </div>
   </header>
 
@@ -79,7 +84,7 @@
       </div>
     </div>
     <p class="home-guide"><button type="button" id="guide-link" class="chip small">Guia del professorat</button></p>
-    <p class="home-version">Versió del 24 de novembre (54) · resultat amb símbols i quatre botons grans</p>
+    <p class="home-version">Versió del 24 de novembre (55) · menys coses a la pantalla i l'ajuda es retira sola</p>
     <p class="hint home-hint">Pots tocar amb un teclat MIDI (Chrome o Edge) o amb el ratolí sobre el piano de la pantalla. Sense teclat? Activa <b>«Tocar amb l'ordinador»</b> a dalt i les lletres apareixeran a les tecles (<kbd>A</kbd> és el Do).</p>
   </div>
 

@@ -4692,3 +4692,9 @@ button.res-tile:focus-visible {
   .res-tile { min-height: 104px; }
   .res-tile .ic { font-size: 36px; }
 }
+
+/* Acord nou: els salts en gran, una línia sota */
+.jumps { display: block; font-size: 30px; line-height: 1.3; margin: 4px 0 6px; }
+.jumps b { color: var(--play-ink); }
+.jumps i { font-style: normal; font-size: 20px; color: #b07a00; padding: 0 6px; white-space: nowrap; }
+.jumps-sub { display: block; font-size: 15px; color: var(--play-muted); }
