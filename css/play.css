@@ -4716,3 +4716,6 @@ button.res-tile:focus-visible {
 .play-btn.listen-btn { border-radius: 999px; }
 @keyframes rk-nudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(6px); } 90% { transform: translateX(-2px); } }
 @media (prefers-reduced-motion: reduce) { .play-btn.go-next { animation: none; } }
+
+.res-tile { position: relative; }
+.res-tile .tile-key { position: absolute; top: 8px; left: 10px; font: 700 12px system-ui, sans-serif; padding: 2px 7px; border-radius: 6px; background: rgb(31 30 28 / 8%); }

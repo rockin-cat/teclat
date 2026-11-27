@@ -1555,10 +1555,11 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
       ['⏮️', 'Pas anterior', prevOpt, (o) => (o.id === 'part' ? capFirst(o.label.replace(/^Practicar només /, '')) : after(o) ?? ''), 'És el primer'],
     ];
     const used = new Set();
-    const grid = el('div', { className: 'res-big' }, bigs.map(([icon, label, opt, sub, off]) => {
+    const grid = el('div', { className: 'res-big' }, bigs.map(([icon, label, opt, sub, off], i) => {
       if (!opt) return el('div', { className: 'res-tile off', 'aria-hidden': 'true' }, [el('span', { className: 'ic', textContent: icon }), el('b', { textContent: label }), off ? el('small', { textContent: off }) : null]);
       used.add(opt);
-      const b = el('button', { type: 'button', className: 'res-tile', title: opt.label }, [el('span', { className: 'ic', 'aria-hidden': 'true', textContent: icon }), el('b', { textContent: label }), el('small', { textContent: sub(opt) })]);
+      const b = el('button', { type: 'button', className: 'res-tile', title: `${opt.label} (tecla ${i + 1})` }, [el('kbd', { className: 'tile-key', textContent: String(i + 1) }), el('span', { className: 'ic', 'aria-hidden': 'true', textContent: icon }), el('b', { textContent: label }), el('small', { textContent: sub(opt) })]);
+      b.dataset.n = String(i + 1);
       b.dataset.choice = opt.id;
       b.addEventListener('click', () => onPick(opt));
       return b;
@@ -6862,6 +6863,11 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
         cancelAutoNext();
         step.space();
         return true;
+      }
+      // 1 2 3 4: els quatre botons grans del resultat
+      if (/^[1-4]$/.test(event.key) && !missionScreen.hidden) {
+        const t = panel.querySelector(`.res-big [data-n="${event.key}"]`);
+        if (t) { t.click(); return true; }
       }
       if ((event.key === 'f' || event.key === 'F') && !missionScreen.hidden) {
         toggleFullscreen();

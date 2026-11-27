@@ -398,7 +398,8 @@ window.addEventListener(
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.target.closest?.('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])')) return;
     if (view === 'play') {
-      if ((event.code === 'Space' || event.key === 'Escape') && !event.repeat) {
+      // Espai, Esc, 1–4 (els botons grans del resultat) i F (pantalla completa, si les lletres no són el piano)
+      if ((event.code === 'Space' || event.key === 'Escape' || /^[1-4]$/.test(event.key) || (!computerKeys && /^[fF]$/.test(event.key))) && !event.repeat) {
         if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
         if (play?.key(event)) event.preventDefault();
       }
