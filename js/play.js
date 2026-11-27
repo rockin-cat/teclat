@@ -423,6 +423,18 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
 
   function button(label, onClick, kind = 'primary') {
     const b = el('button', { type: 'button', className: `play-btn ${kind}`, textContent: label });
+    // Que es vegi on s'ha de prémer: el botó que passa endavant diu «Següent ➜» en gran (i què ve, petit)
+    // i, si no el prems, al cap d'una estona es mou; el d'escoltar és un altaveu, no un altre camí.
+    const fwd = kind.split(' ').includes('primary') && /\s→$/.test(label);
+    if (fwd) {
+      const what = label.replace(/\s*→$/, '');
+      b.classList.add('go-next');
+      b.replaceChildren(el('b', { textContent: 'Següent ➜' }), /^Següent$/.test(what) ? null : el('small', { textContent: what }), el('kbd', { textContent: 'Espai' }));
+      b.title = `${what} (tecla Espai)`;
+    } else if (/^♪\s/.test(label)) {
+      b.classList.add('listen-btn');
+      b.textContent = `🔊 ${label.replace(/^♪\s*/, '')}`;
+    }
     b.addEventListener('click', () => {
       cancelAutoNext();
       onClick();
