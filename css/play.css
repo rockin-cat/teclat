@@ -4698,3 +4698,11 @@ button.res-tile:focus-visible {
 .jumps b { color: var(--play-ink); }
 .jumps i { font-style: normal; font-size: 20px; color: #b07a00; padding: 0 6px; white-space: nowrap; }
 .jumps-sub { display: block; font-size: 15px; color: var(--play-muted); }
+
+/* Escoltes o toques: una etiqueta gran a sobre del panell i el marc de les cartes del color de la fase */
+.play-panel.status::before { display: inline-block; margin: 0 0 6px; padding: 6px 16px; border-radius: 12px; font-size: 22px; font-weight: 800; letter-spacing: .03em; }
+[data-phase="listen"] .play-panel.status::before { content: '🎧 Escolta · no toquis'; background: #5b8def; color: #fff; }
+[data-phase="ready"] .play-panel.status::before { content: "✋ Prepara't"; background: #ffd23f; color: #1d1d1f; }
+[data-phase="play"] .play-panel.status::before { content: '🎹 Ara tu'; background: var(--play-cyan, #36c5f0); color: #1d1d1f; }
+[data-phase="listen"] .play-score { outline: 4px dashed #5b8def; outline-offset: 4px; border-radius: 14px; }
+[data-phase="play"] .play-score { outline: 4px solid var(--play-cyan, #36c5f0); outline-offset: 4px; border-radius: 14px; }

@@ -4,6 +4,8 @@
 import { noteName, parseProgression, parseTimeSignature, pitchClass } from './theory.js';
 import { TIERS, cardLabel, createDeck, loadCards, playableCards, tierOf } from './cards.js';
 import { KEY_OFFSETS, attachComputerKeyboard, connectMidi } from './midi.js';
+import { watchMidiPermission, unlockAudioOnFirstGesture } from './midi-ajuda.js';
+import { installHelp, midiDiagnose } from './ajuda.js';
 import { STYLES, createBacking, pedalHarmony } from './backing.js';
 import { createTransport, outputLatencyMs, scheduling, setExtraLatency } from './transport.js';
 import { LEVELS, createEvaluator } from './evaluator.js';
@@ -451,6 +453,17 @@ attachComputerKeyboard({
     keyLabels = new Map(Object.entries(KEY_OFFSETS).map(([key, offset]) => [base + offset, key.toUpperCase()]));
   },
 });
+// «? Ajuda» (el mateix a totes les eines), la franja del permís de MIDI i el so amb el primer clic
+const openHelp = installHelp({
+  app: 'teclat',
+  diagnose: async () => [
+    ...(await midiDiagnose('el teclat', () => midiNames)),
+    Tone.getContext().state === 'running' ? [true, 'El so està engegat.'] : [null, 'El so s\'engega quan cliques la pàgina.'],
+  ],
+  more: [['📖 Guia del professorat', () => { setView('play', 'juga'); play?.openGuide(); }]],
+});
+watchMidiPermission({ what: 'el teclat', openHelp });
+unlockAudioOnFirstGesture(() => Tone.start());
 connectMidi({ onNoteOn: handleNoteOn, onNoteOff: handleNoteOff, onInputsChanged: showMidiInputs }).catch((error) => {
   ui.midiStatus.textContent = `MIDI no disponible: ${error.message}`;
   console.warn('[MIDI]', error);
@@ -1182,7 +1195,9 @@ function flash(verdict, title, message) {
   verdictTimer = setTimeout(() => ui.verdict.classList.remove('show'), title === 'Carta superada!' ? 2500 : 700);
 }
 
+let midiNames = [];
 function showMidiInputs(names) {
+  midiNames = names;
   ui.midiStatus.textContent = names.length ? `MIDI: ${names.join(', ')}` : 'MIDI: cap teclat connectat';
   ui.midiStatus.classList.toggle('connected', names.length > 0);
 }

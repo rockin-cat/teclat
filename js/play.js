@@ -432,6 +432,7 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
 
   function setPanel({ kicker, title, big, text, list: items, extra, dots, buttons = [], tone = '', note, side = null }) {
     panel.className = `play-panel ${tone}${side ? ' with-side' : ''}`;
+    delete missionScreen.dataset.phase;
     panel.replaceChildren(...[
       el('div', { className: 'play-panel-main' }, [
         kicker ? el('div', { className: 'play-kicker', textContent: kicker }) : null,
@@ -451,6 +452,8 @@ export function createPlay({ root, getCards, playNotes, getLabels, getHeld, hasM
   /** One line above the score while the music plays. */
   function setStatus({ kicker, text, tone = '', buttons = [] }) {
     panel.className = `play-panel status ${tone}`;
+    // escoltes o toques, d'un cop d'ull (com a bateria i guitarra): etiqueta gran i marc del color de la fase
+    missionScreen.dataset.phase = tone === 'listen' ? 'listen' : tone === 'ready' ? 'ready' : tone === '' ? 'play' : '';
     panel.replaceChildren(...[
       el('div', { className: 'play-panel-main' }, [
         el('span', { className: 'play-kicker', textContent: kicker }),
